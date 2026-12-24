@@ -17,3 +17,4 @@ coverage/
 *.db-shm
 
 .DS_Store
+.vercel
