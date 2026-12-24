@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum CalendarFormat {
+  individual
+  group
+}
+
+enum BookingStatus {
+  active
+  cancelled
+}
+
+enum DeliveryStatus {
+  pending
+  sent
+  failed
+}
+
+model User {
+  id        String    @id @default(cuid())
+  phone     String    @unique // E.164
+  firstName String
+  lastName  String
+  calendar  Calendar?
+  bookings  Booking[]
+}
+
+model Calendar {
+  id           String         @id @default(cuid())
+  ownerId      String         @unique
+  owner        User           @relation(fields: [ownerId], references: [id])
+  businessName String?
+  slug         String         @unique
+  format       CalendarFormat
+  capacity     Int
+  timezone     String // IANA name
+  workingDays  WorkingDay[]
+  slots        Slot[]
+}
+
+model WorkingDay {
+  id         String   @id @default(cuid())
+  calendarId String
+  calendar   Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  weekday    Int // numbering is documented at WEEKDAYS in lib/schedule.ts
+  startHour  Int
+  endHour    Int
+
+  @@unique([calendarId, weekday])
+}
+
+model Slot {
+  id          String    @id @default(cuid())
+  calendarId  String
+  calendar    Calendar  @relation(fields: [calendarId], references: [id])
+  startsAt    DateTime // UTC
+  bookedCount Int       @default(0)
+  bookings    Booking[]
+
+  @@unique([calendarId, startsAt])
+}
+
+model Booking {
+  id         String            @id @default(cuid())
+  slotId     String
+  slot       Slot              @relation(fields: [slotId], references: [id])
+  userId     String
+  user       User              @relation(fields: [userId], references: [id])
+  status     BookingStatus     @default(active)
+  deliveries WebhookDelivery[]
+
+  @@unique([slotId, userId])
+  @@index([userId])
+}
+
+model WebhookDelivery {
+  id        String         @id @default(cuid())
+  bookingId String
+  booking   Booking        @relation(fields: [bookingId], references: [id])
+  payload   Json
+  status    DeliveryStatus @default(pending)
+  lastError String?
+  createdAt DateTime       @default(now())
+
+  @@index([bookingId])
+}
+
+// Events received by the local imitation of the external system
+model MockCrmEvent {
+  id         String   @id @default(cuid())
+  payload    Json
+  receivedAt DateTime @default(now())
+}

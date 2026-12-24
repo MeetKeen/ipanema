@@ -1,0 +1,6 @@
+-- CreateTable
+CREATE TABLE "MockCrmEvent" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "payload" JSONB NOT NULL,
+    "receivedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
